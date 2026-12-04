@@ -271,6 +271,10 @@ const GameSpec g_game_spec = {
      * effectively does, so the text box's read right after the V-int gets it. */
     .pad_latch_at_vint      = 1,
 
+    /* One-player game: whichever controller you use is Player 1 (PS3 + PS4
+     * both plugged in: the one you press a button on plays). */
+    .p1_follows_last_pad    = 1,
+
     .call_entry_point       = wotes_call_entry_point,
     .call_vblank            = wotes_call_vblank,
     .call_hblank            = NULL,

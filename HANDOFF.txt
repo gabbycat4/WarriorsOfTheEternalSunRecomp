@@ -58,3 +58,12 @@ Next
    make_appimage.sh (separate build-release/ with GEN_ENABLE_TRACE and
    SONIC_REVERSE_DEBUG OFF, refuses ROM/saves/logs). Then repo -> public,
    release v1.0.0 with the AppImage.
+5. Dec 4: plasma/CRT "TV 60 Hz" screen mode + PS3 controller support written (Step 42,
+   notes.txt last section; recipe from ~/Projects/Lagoon_lessons_Dec4_2026.txt). Esc or the
+   PS button -> Mods -> Screen (next start); GENESIS_SCREEN=tv|tvfill to test. Waiting for the
+   build + LED check + plasma PC run (logs to ~/Projects/PlasmaTVtest/wotes-dec4/), then
+   commit (engine fork first) and release v1.1.0.
+6. Dec 4 late: Step 42 run on the plasma (PlasmaTVtest/wotes_tv_*): TV mode works, 38 held
+   pictures in 2.3 min on a ~0.83 s rhythm (graphics card missed a refresh; game never late).
+   PS3 pad + "pad you press is Player 1" work. Committed as-is. NEXT: Step 43 A/B tests on the
+   plasma PC (GPU full speed / lock off), then fix, then release v1.1.0.

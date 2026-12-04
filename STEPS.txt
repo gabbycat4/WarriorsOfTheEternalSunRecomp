@@ -1,39 +1,113 @@
-# ===== Step 41: build the AppImage, try it, commit, publish =====
-# --- A. Build it (a separate clean build in build-release/, takes a while the first time;
-#        your normal build/ folder is not touched) ---
+# ===== Step 42: Plasma TV mode + PlayStation 3 controller (Dec 4) =====
+# What changed (engine fork, segagenesisrecomp/runner, branch wotes):
+#   tv_mode.h (new)  - Screen = TV 60 Hz: one picture per game frame, VSync on,
+#                      the TV is the clock (VSync lock + 105% guard), [tv] report at exit
+#   main.c           - Esc -> Mods -> "Screen (next start)": Monitor / TV 60 Hz / TV 60 Hz, fill;
+#                      the PS / Guide button opens the Esc menu (d-pad, Cross, Circle)
+#   gamepad.c/.h     - PS3 pads: every joystick logged, a mapping built for PS3 pads SDL
+#                      doesn't know, gamecontrollerdb.txt next to the game is loaded
+#   app_config.c/.h  - settings.ini [video] screen_type = 0/1/2
+#   game_spec.h + game/wotes_spec.c - (added after your Step C) one-player game: the
+#                      controller you press a button on becomes Player 1
+# Monitor mode (your LED) is unchanged. Backups of the old files: measurements/before-tv/
+
+# --- A. Build (on this PC) ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+cmake --build build --target WotESRecomp
+# It should end without errors. If CMake complains about something else, send me the last lines.
+
+# --- B. Monitor mode still the same (LED, 240 Hz) ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+mangohud ./build/WotESRecomp game/wotes.bin 2> measurements/step42-monitor.log
+# Walk on the world map for a minute, one battle, quit. Expect 240 FPS as before.
+grep "\[tv\]\|\[gamepad\]" measurements/step42-monitor.log
+# Must show:  [tv] Screen: Monitor (TV mode off; ...)
+
+# --- C. PS3 controller (on this PC, if you have it here; otherwise do it in E) ---
+# Plug the controller in by USB first, then:
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+./build/WotESRecomp game/wotes.bin 2> measurements/step42-ps3.log
+# 1. Press the PS button: the Esc menu should open. Move with the d-pad, Cross = choose,
+#    Circle = back, PS again = close.
+# 2. In the game: Cross = B (hold to dash), Circle = A, Square = C, Start = Start.
+# 3. Quit, then:
+grep "\[gamepad\]" measurements/step42-ps3.log
+# Send me these lines (they name the controller and its mapping), and tell me what worked.
+
+# --- C2. Two controllers (new): rebuild first (step A), plug in BOTH the PS4 and PS3 pads ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+cmake --build build --target WotESRecomp
+./build/WotESRecomp game/wotes.bin 2> measurements/step42-twopads.log
+# Press a button on the PS3 pad: it plays. Then on the PS4 pad: it plays. Quit, then:
+grep "Player 1 is now" measurements/step42-twopads.log
+# One line each time you switched controllers.
+
+# --- D. Build the AppImage for the plasma PC ---
 cd ~/Projects/WarriorsOfTheEternalSunRecomp
 bash tools/release/make_appimage.sh
-# It ends with "Built WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage" and a short
-# list of what is inside (program, licenses, readme, icon, launcher assets - no ROM).
+# Warpinator WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage to the plasma PC.
 
-# --- B. Try it like a new player would ---
-./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage
-# Choose your ROM in the launcher. Check: 240 FPS, smooth map, dash, fast travel.
-# Its own settings/saves folder: ~/.local/share/WarriorsOfTheEternalSunRecomp
-# (separate from your build/ saves). Close it and say what you saw.
+# --- E. On the plasma PC (i5-4570, XFCE compositor OFF, PC output 1024x768 @ 60 Hz) ---
+# Keep the AppImage in your home folder there. Play 3-5 minutes fullscreen: world map
+# walking, dash, a town, one battle. Please don't open the menu during this run (it pauses
+# the game and spoils the numbers). Then quit.
+cd ~
+chmod +x WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage
+GENESIS_SCREEN=tv GENESIS_TV_LOG=$HOME/wotes_tv_frames.csv WOTES_VIDEO_LOG=1 ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage 2> $HOME/wotes_tv_run.txt
+grep "\[tv\]" $HOME/wotes_tv_run.txt
+# FIRST check the mode line:   [tv] Screen: TV 60 Hz - ON ...
+# Then:                        [tv] display reports 60 Hz
+#                              [tv] VSync lock ON: frames follow the display (60.000 Hz)
+# And the report at the end:   picture intervals median 16.xx ms, repeated pictures N,
+#                              work per frame, audio gaps.
+# Then the "fill" version, a shorter run (1-2 minutes) - which size do you like better?
+GENESIS_SCREEN=tvfill ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage 2> $HOME/wotes_tvfill_run.txt
+# Warpinator wotes_tv_run.txt, wotes_tv_frames.csv and wotes_tvfill_run.txt back to
+#   ~/Projects/PlasmaTVtest/wotes-dec4/
+# and tell me how it looked (walking, battle camera, mountain shading, sound).
+# If you liked it: Esc (or PS button) -> Mods -> Screen -> TV 60 Hz, restart the game:
+# from then on it starts in TV mode without the GENESIS_SCREEN part.
 
-# --- C. Commit (after B looks good) ---
-git add .gitignore LICENSE README.md packaging tools/release STEPS.txt HANDOFF.txt notes.txt
-git commit -m "Linux AppImage packaging, README, license"
+# --- F. Commit (after B, and after E looks good). Engine fork first, then this repo. ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp/segagenesisrecomp
+git --no-optional-locks status --short
+git add runner/tv_mode.h runner/main.c runner/gamepad.c runner/gamepad.h runner/app_config.c runner/app_config.h runner/game_spec.h
+git commit -m "TV 60 Hz screen mode (VSync lock, whole-number scaling), PS3 controller support, PS button opens the menu" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git push fork wotes
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+git add segagenesisrecomp game/wotes_spec.c README.md packaging/linux/README.txt STEPS.txt notes.txt HANDOFF.txt
+git commit -m "Plasma / CRT TV mode and PlayStation 3 controller support" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
+# (A new release v1.1.0 with the AppImage after that - I'll write those steps once E is done.)
 
-# --- D. Make the repository public (on github.com) ---
-# 1. Open https://github.com/gabbycat4/WarriorsOfTheEternalSunRecomp
-# 2. Settings (top right of the repo page) -> General -> scroll to the bottom,
-#    "Danger Zone" -> Change repository visibility -> Change to public -> confirm.
-# 3. Back on the repo page: the gear icon next to "About" (right side) -> Description:
-#    Warriors of the Eternal Sun (Genesis) for Linux: 240 Hz smooth motion, easy on the eyes. AppImage. Bring your own ROM.
-#    -> Save changes.
 
-# --- E. Publish the AppImage as a release (on github.com) ---
-# 1. On the repo page: "Releases" (right side) -> "Create a new release"
-#    (or "Draft a new release").
-# 2. "Choose a tag": type  v1.0.0  -> "Create new tag: v1.0.0 on publish".
-# 3. Title:  Warriors of the Eternal Sun: Easy on the Eyes v1.0.0
-# 4. Description: copy the short text from packaging/linux/README.txt.
-# 5. Drag WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage into the
-#    "Attach binaries" box, wait for the upload, then "Publish release".
-
-# --- F. Check that someone else can build it (after D) ---
-cd /tmp && rm -rf wotes-test && git clone --recurse-submodules https://github.com/gabbycat4/WarriorsOfTheEternalSunRecomp.git wotes-test && ls wotes-test/segagenesisrecomp/external
-# It must clone without asking for a password (every submodule public).
+# ===== Step 43: find the stutter on the plasma (cheap A/B tests, same AppImage) =====
+# Step 42E result: TV mode works - every picture 16.67 ms apart, the game needs only ~5 ms
+# of each 16.7 ms, 0 audio gaps. BUT 38 times in 2.3 minutes (about every 4 s) one picture
+# stayed up for two refreshes = the stutter. The game was never late; the graphics card
+# missed a refresh. They come on a ~0.83 s rhythm (every ~50 frames, often skipping some),
+# which smells like the graphics card's power saving changing its clock speed.
+# Each run: 2 minutes walking on the world map, no menu. Then Warpinator the files to
+#   ~/Projects/PlasmaTVtest/wotes-dec4/
+#
+# --- A. Graphics card at full speed (undo: reboot, or the same line with  auto) ---
+cat /sys/class/drm/card*/device/power_dpm_force_performance_level
+echo high | sudo tee /sys/class/drm/card*/device/power_dpm_force_performance_level
+cd ~
+GENESIS_SCREEN=tv GENESIS_TV_LOG=$HOME/wotes_tv_high_frames.csv ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage 2> $HOME/wotes_tv_high_run.txt
+grep "repeated" $HOME/wotes_tv_high_run.txt
+echo auto | sudo tee /sys/class/drm/card*/device/power_dpm_force_performance_level
+#
+# --- B. Lock off (the game clock paces, VSync still on), normal power saving ---
+cd ~
+GENESIS_SCREEN=tv GENESIS_VSYNC_LOCK=0 GENESIS_TV_LOG=$HOME/wotes_tv_nolock_frames.csv ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage 2> $HOME/wotes_tv_nolock_run.txt
+grep "repeated" $HOME/wotes_tv_nolock_run.txt
+#
+# Tell me whether A or B looked smoother. (The "repeated pictures" line is the number.)
+#
+# About "fill": GENESIS_SCREEN=tv in the command line wins over the menu, so the Screen choice
+# could not change anything in those runs. Without it, the menu choice applies after a restart:
+#   ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage
+# On a 1024x768 picture the two are close: TV = 960x672 (whole pixels, thin black edges),
+# fill = 1024x717 (fills the width). Compare them that way later if you like.
+# Also new in the source (next AppImage): no mouse pointer on the picture in TV mode.

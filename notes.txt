@@ -453,3 +453,58 @@ APPIMAGE unset (the engine anchors files to $APPIMAGE's folder otherwise, where 
 missing); first start writes settings.ini with presentation_rate = -1. SDL2 not bundled; built
 on CachyOS (needs an equally recent glibc). A CI build on an older Ubuntu (DuckTales style,
 ROM from an encrypted secret) would widen that; not done.
+
+
+Plasma TV mode + PS3 controller (Dec 4, from ~/Projects/Lagoon_lessons_Dec4_2026.txt section 2-3).
+Before: the presenter (runner/main.c) at 60 Hz with "High refresh rate" on (-1 = display) kept
+VSync OFF and timed pictures by the wall clock = tearing on a TV; with it off: VSync on AND the
+59.92 Hz frame pacer = the Lagoon/MM2 double-clock beat (8-37 ms frames, repeats). Guest runs on
+the main thread (no worker); audio has a DRC servo (+-0.5%), so 59.92 -> 60.00 (+0.13%) is fine.
+WotES motion at 60: map camera 1 px/frame (every frame, nothing to even out); battle hops glide over
+9 frames and the eased battle camera / party smoothing are per-frame based, so "even motion at 60"
+(Lagoon d) comes for free from the GPU-layer picture at phase 1.0.
+Engine (segagenesisrecomp wotes, uncommitted until Step 42F):
+- runner/tv_mode.h: session type from settings.ini [video] screen_type (0 monitor, 1 TV, 2 TV
+  fill) or GENESIS_SCREEN / WOTES_SCREEN = monitor|tv|tvfill; "[tv] Screen: ..." at every start.
+  VSync lock (Lagoon TvVSyncLock): after the present returns the next frame starts at once (frame
+  pacer reset), floor 90% of a frame, guard: presents averaging > 105% over 120 frames turn the
+  lock off for the session with a compositor hint; only on a 58.5-61.5 Hz display, not in the
+  menu/turbo. GENESIS_VSYNC_LOCK=0 off. Exit report: frames, GPU-layer pictures, intervals
+  (median, 99th), repeated pictures (> 1.5 frames), work per frame (game+drawing; > 15 ms count),
+  audio underruns + conceals. GENESIS_TV_LOG=file: per-frame CSV (frame,interval_us,work_us,
+  present_us,layered) written at exit.
+- main.c: TV picture path = presentation_layers(1.0) (fallback interpolate(1.0)), one present per
+  frame, VSync forced on, capture/presentation_configure on in TV mode regardless of
+  presentation_rate; whole-number scaling forced on (TV) / off (fill) via tv_integer_scale();
+  nearest filter for the session. Nothing of this is saved into settings.ini.
+  Esc -> Mods -> "Screen (next start)" row (video.screen_type).
+- PS3: gamepad.c logs every joystick (name, GUID, mapping); a PS3-looking pad (playstation(r)3,
+  ps3, sixaxis, dualshock 3, shanwan, gasia; not "Motion Sensors") without an SDL mapping gets
+  one from its layout: >= 17 buttons = hid-sony kernel order (a:b0 b:b1 y:b2 x:b3 ... dpad
+  b13-16, triggers a2/a5), 19 = old kernel order, hat + >= 10 buttons = PC-mode clone.
+  gamecontrollerdb.txt next to the program is loaded; GENESIS_PS3_HIDAPI=1 = SDL's HIDAPI driver.
+  Couch play: PS / Guide opens/closes the Esc menu; d-pad / left stick, A (Cross) choose,
+  B (Circle) back, held directions repeat; the menu buttons are kept from the game until released.
+- Compile check: gcc -fsyntax-only of main.c / gamepad.c / app_config.c in the bridge VM with
+  nesrecomp's SDL 2.30 headers (no new warnings). Not yet built with CMake or run.
+Test: Step 42 (LED: monitor unchanged + PS3; plasma PC: GENESIS_SCREEN=tv with GENESIS_TV_LOG).
+Step 42C result (user, Dec 4): PS3 controller "seemed great" (PS button menu, buttons). Needed the PS4
+controller unplugged: pads take player slots in plug order, so with the PS4 pad attached first the PS3
+pad was Player 2 (WotES reads Player 1 only). Possible fix: in this one-player game, the pad you last
+pressed a button on drives Player 1.
+Fix (Dec 4): GameSpec.p1_follows_last_pad (WotES = 1; GENESIS_P1_FOLLOWS_PAD=0/1 overrides):
+gamepad.c swaps the pad that sends a button press (or left stick past 20000) into slot 0, the
+old Player 1 pad into its slot; logs "[gamepad] Player 1 is now: ...". Quicksave/quickload
+latches cleared on a swap. Compile-checked; test = Step 42 C2.
+
+Step 42E result (plasma PC, wotes_tv_run.txt / wotes_tv_frames.csv in ~/Projects/PlasmaTVtest, user:
+fills the screen, "looks pretty good", some stutters): TV 60 Hz ON, display 60 Hz, VSync lock ON for
+all 8293 frames, 8161 GPU-layer pictures. Intervals: 8203 at 16.5-17.0 ms; 38 at ~32.6 ms (one
+picture held 2 refreshes) = 1 per ~3.6 s. Work per frame avg 5.18 ms, max 10.79 ms, never late:
+in every repeat the PRESENT took ~27 ms (missed a vblank), and the frame before it had a 17.47 ms
+interval (present returned ~0.8 ms late). Repeats fall on a ~49.5-frame grid (0.83 s, 1.2 Hz;
+gaps 47-51, 99, 149, 198, ...): something periodic outside the game loop. Suspect: AMD DPM clock
+switching (HD 7800, tiny GPU load). Audio: 0 underruns, 10 conceals. "Fill does nothing": the run
+used GENESIS_SCREEN=tv, which overrides the menu; also 960x672 vs 1024x717 is a small difference.
+Added: TV mode hides the mouse pointer unless the Esc menu is open. Step 43: A/B with GPU
+power_dpm_force_performance_level=high, and with GENESIS_VSYNC_LOCK=0.
