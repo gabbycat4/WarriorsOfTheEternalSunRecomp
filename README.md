@@ -18,6 +18,15 @@ VDP renderer, then made **smooth and calm for sensitive eyes**.
 **You need your own Warriors of the Eternal Sun ROM** ([which one](#supported-rom)). Nothing
 from the game is in this repository or in the download.
 
+## New in 1.1.0
+
+- **Plasma / CRT TV mode**: one switch in the menu gives a 60 Hz TV exactly one new picture on every
+  refresh, with the TV as the clock and sharp whole-number pixels. Tested on a plasma: no held
+  pictures and no sound gaps over long runs.
+- **PlayStation 3 controllers**: official DualShock 3 / Sixaxis and clones, over USB or Bluetooth.
+- **Couch play**: the PS / Guide button opens the menu, so no keyboard is needed.
+- **Two controllers plugged in?** The one you press a button on plays.
+
 ## What's different from the original
 
 All of these change only the picture or remove technical hiccups; the game plays by its
@@ -49,8 +58,13 @@ Ubuntu/Debian: `libsdl2-2.0-0`). The AppImage is built on a current distribution
 runs on similarly recent systems; on an older one, [build it yourself](#build-it-yourself).
 
 Your settings and saves are kept in `~/.local/share/WarriorsOfTheEternalSunRecomp/`.
-High refresh rate is on from the first start; **Escape** opens the menu (**Mods → High refresh
-rate** to change it). Play fullscreen for the finest steps.
+High refresh rate is on from the first start; **Escape** (or the **PS / Guide button** on a
+controller) opens the menu (**Mods → High refresh rate** to change it). Play fullscreen for the
+finest steps. On a plasma or CRT TV, see [Monitor or TV?](#monitor-or-tv-one-switch).
+
+**Linux only.** The download is a Linux AppImage. There is no Windows build: I have no way to test
+one. The engine itself is cross-platform, so you are welcome to try
+[building it yourself](#build-it-yourself) on Windows, but that is untested and unsupported.
 
 ## Monitor or TV? One switch
 
@@ -74,7 +88,9 @@ across that hold: many in-between pictures (240 a second) are what make it calm.
 pictures a second anyway (more would only tear). What a plasma needs is that every single
 refresh shows exactly one new picture, with no picture shown twice. Two clocks (the game's 59.92
 and the TV's 60.00) beating against each other cause exactly that, so in TV mode the TV is the
-clock: the next game frame starts when the TV has taken the last picture. The 0.13% speed
+clock. Each picture is also handed to the graphics card just a few milliseconds before the
+refresh (not right after the previous one): otherwise an idle graphics card lowers its clock speed
+to save power and now and then misses a refresh, which shows as a small stutter. The 0.13% speed
 difference is absorbed by the sound, inaudibly. The calm mountain shading, the steady battle
 camera and the even party walking all stay on.
 

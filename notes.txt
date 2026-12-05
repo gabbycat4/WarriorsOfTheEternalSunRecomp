@@ -508,3 +508,31 @@ switching (HD 7800, tiny GPU load). Audio: 0 underruns, 10 conceals. "Fill does 
 used GENESIS_SCREEN=tv, which overrides the menu; also 960x672 vs 1024x717 is a small difference.
 Added: TV mode hides the mouse pointer unless the Esc menu is open. Step 43: A/B with GPU
 power_dpm_force_performance_level=high, and with GENESIS_VSYNC_LOCK=0.
+
+Step 43 result (Dec 4 late, PlasmaTVtest/testA_*, testB_*):
+A (lock ON, GPU power_dpm_force_performance_level=high): 5610 frames, 0 repeated pictures (was 38 in
+  8293 with "auto"), intervals 5595/5609 at ~16.7 ms; present avg 7.8 ms; work avg 8.9 ms, one
+  18.3 ms frame (no repeat). => the held pictures were the GPU's power saving (clock switching).
+B (lock OFF, GPU auto): 6746 frames, 0 repeats, intervals 16-18 ms only; the game clock's wait
+  (counted as "work", avg 16.3 ms) puts each present just before the refresh (present avg 0.4 ms).
+  No 59.94-vs-60 beat in 112 s, so this TV/GPU probably runs ~59.94 Hz (SDL reports whole Hz).
+Idea for the fix without a system change: keep the display as the clock but start each frame late
+("late-start lock": wait after the present so the picture is handed over a few ms before the
+refresh, budget from recent work), i.e. B's timing with A's clock. Not built yet.
+
+Dec 5: late hand-over built (tv_mode.h b2; backup measurements/before-tv/tv_mode.v1.h). Locked mode:
+after the present (+floor), wait until period_est - (max work of last 120 frames + margin) so the
+frame ends `margin` before the refresh; period_est = EMA of locked intervals (0.9-1.1 x frame);
+margin 3 ms (GENESIS_TV_MARGIN_MS), +2 ms per held picture (max 10), -0.5 ms per 600 calm
+frames; delay capped at 75% of the period. GENESIS_TV_LATE=0 = old immediate start. CSV gains
+delay_us; report line "late hand-over: frames started on average X ms after the refresh".
+Compile-checked. Test = Step 44.
+
+Step 44 result (Dec 5, PlasmaTVtest/late_*; user: "everything looked good"): late hand-over ON,
+lock ON for all 13634 frames (3.8 min), GPU power saving on auto: 0 held pictures (night before:
+38 in 8293), intervals 13619 at 16-17 ms, a handful of short/long single ones (1 at 19 ms).
+Work avg 4.59 ms max 7.19; frames started avg 7.84 ms after the refresh; margin stayed 3.0 ms
+(never bumped); refresh measured 16.665 ms (60.00 Hz). Audio: 0 underruns, 0 conceals.
+=> TV mode done. Lesson for every recomp: with the display as the clock, don't start the next
+frame right after the present: a GPU that idles most of the frame clocks down and misses refreshes.
+Hand the picture over a few ms before the refresh (budget = slowest recent frame + margin).

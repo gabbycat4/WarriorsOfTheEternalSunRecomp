@@ -111,3 +111,58 @@ grep "repeated" $HOME/wotes_tv_nolock_run.txt
 # On a 1024x768 picture the two are close: TV = 960x672 (whole pixels, thin black edges),
 # fill = 1024x717 (fills the width). Compare them that way later if you like.
 # Also new in the source (next AppImage): no mouse pointer on the picture in TV mode.
+
+
+# ===== Step 44: "late hand-over" TV mode (the fix for the plasma stutter) =====
+# Step 43: both tests had 0 held pictures. Cause = the graphics card's power saving.
+# New: the TV stays the clock, but each picture is handed to the graphics card a few ms
+# before the refresh instead of right after the last one (no sudo / system change needed).
+# Also in this build: no mouse pointer on the picture in TV mode.
+#
+# --- A. On the GAMING PC: build the AppImage ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+cmake --build build --target WotESRecomp
+bash tools/release/make_appimage.sh
+# Warpinator WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage to the plasma PC
+# (replace the old one in Downloads/Warpinator/Warriorw).
+#
+# --- B. On the PLASMA PC: one run, 3-5 minutes (map walking, dash, a battle), no menu ---
+# (Graphics card on normal power saving: you set it back to auto in Step 43, or rebooted.)
+cd ~/Downloads/Warpinator/Warriorw
+chmod +x WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage
+GENESIS_SCREEN=tv GENESIS_TV_LOG=$HOME/late_frames.csv ./WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage 2> $HOME/late_run.txt
+grep "\[tv\]" $HOME/late_run.txt
+# Look for:  [tv] late hand-over ON (margin 3.0 ms)
+#            repeated pictures ... 0 of ...   (last night: 38)
+# Warpinator late_run.txt and late_frames.csv (home folder) to ~/Projects/PlasmaTVtest/
+
+
+# ===== Step 45: commit and release v1.1.0 (on the GAMING PC, all in the terminal) =====
+# Step 44: 0 held pictures in 3.8 minutes on the plasma (was 38), no sound gaps. Done!
+# Linux AppImage only - no Windows build (README says so).
+#
+# --- 1. Commit the engine fork ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp/segagenesisrecomp
+git add runner/tv_mode.h runner/main.c
+git commit -m "TV mode: late hand-over (no missed refreshes from GPU power saving), hide the mouse pointer" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git push fork wotes
+#
+# --- 2. Commit this repo (README with the new features, release notes) ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+git add segagenesisrecomp README.md tools/release/RELEASE_NOTES_v1.1.0.md STEPS.txt notes.txt HANDOFF.txt
+git commit -m "v1.1.0: plasma TV mode with late hand-over, PS3 controller, README" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git push
+#
+# --- 3. Build the release AppImage from the committed code ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+bash tools/release/make_appimage.sh
+#
+# --- 4. Publish the release (makes the v1.1.0 tag and uploads the AppImage) ---
+cd ~/Projects/WarriorsOfTheEternalSunRecomp
+gh release create v1.1.0 WarriorsOfTheEternalSun-EasyOnTheEyes-x86_64.AppImage --title "Warriors of the Eternal Sun: Easy on the Eyes v1.1.0" --notes-file tools/release/RELEASE_NOTES_v1.1.0.md --latest
+#
+# --- 5. Update the short description on the repo page (the "About" box) ---
+gh repo edit gabbycat4/WarriorsOfTheEternalSunRecomp --description "Warriors of the Eternal Sun (Genesis) for Linux: 240 Hz smooth motion, a 60 Hz plasma/CRT TV mode, PS3 controller support. Easy on the eyes. AppImage. Bring your own ROM."
+#
+# --- 6. Look at it ---
+gh release view v1.1.0 --web

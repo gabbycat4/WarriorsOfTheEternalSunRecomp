@@ -67,3 +67,5 @@ Next
    pictures in 2.3 min on a ~0.83 s rhythm (graphics card missed a refresh; game never late).
    PS3 pad + "pad you press is Player 1" work. Committed as-is. NEXT: Step 43 A/B tests on the
    plasma PC (GPU full speed / lock off), then fix, then release v1.1.0.
+7. Dec 5: plasma stutter FIXED (late hand-over, Step 44: 0 held pictures in 3.8 min). Next:
+   commit + release v1.1.0 (Step 45 in STEPS.txt).
